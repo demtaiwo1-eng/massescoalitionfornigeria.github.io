@@ -31,3 +31,6 @@ The homepage and Explore News page display the available featured images for all
 
 
 Homepage refresh: denser newsroom front page with lead story, headlines briefing, developing-news ticker, category navigation and the complete story grid.
+
+
+Branding update: the source repository now uses the official `mcnlogo.jpg` asset with the motto “United Voices, Stronger Nigeria.” The deployment build copies this public asset into the published site.
