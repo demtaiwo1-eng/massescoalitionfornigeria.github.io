@@ -25,7 +25,7 @@ The homepage now displays all 35 collected news stories in its Explore News sect
 - The source repository's README documents navigation, roles, Administrator controls, advanced access, hosting configuration, Android packaging requirements, pricing and known limitations.
 
 
-News briefing images and article links remain connected to their respective original publication pages.
+Original source references remain in the private editorial dataset for provenance; reader-facing story navigation stays on the MCN website.
 
 The homepage and Explore News page display the available featured images for all 35 collected stories.
 
@@ -34,3 +34,4 @@ Homepage refresh: denser newsroom front page with lead story, headlines briefing
 
 
 Branding update: the source repository now uses the official `mcnlogo.jpg` asset with the motto “United Voices, Stronger Nigeria.” The deployment build copies this public asset into the published site.
+\n\n## Advertising uploads\n\nUpload image adverts into `public/advertisements/` in the source repository. The site scans that folder during its build and displays supported image formats automatically. Optional `manifest.json` entries can set an advert title, advertiser, destination URL and alt text. A source repository update followed by a Pages build publishes new adverts.\n
