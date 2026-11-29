@@ -111,3 +111,5 @@ jobs:
         uses: actions/deploy-pages@v4
 
 # Trigger rebuild for latest homepage and article navigation cleanup.
+
+# Rebuild static site for expanded news reading and scroll restoration.
