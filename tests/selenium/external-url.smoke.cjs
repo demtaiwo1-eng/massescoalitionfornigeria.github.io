@@ -50,8 +50,9 @@ async function main() {
     report.homepageNewsCardCount = await driver.findElements(By.css('.explore-news-card')).then(x => x.length);
     assert.ok(report.homepageNewsCardCount >= 35, 'Homepage must show the collected news cards');
     assert.equal(await driver.findElement(By.css('.home-source-disclaimer')).isDisplayed(), true, 'Homepage must explain external-source verification status');
-    report.homepageOriginalStoryLinks = await driver.findElements(By.css('.explore-news-card a[href^="https://"]')).then(x => x.length);
-    assert.ok(report.homepageOriginalStoryLinks >= 35, 'Homepage cards must link to original reports');
+    report.homepageLocalStoryLinks = await driver.findElements(By.css('.explore-news-card a[href*="/news/"]')).then(x => x.length);
+    assert.ok(report.homepageLocalStoryLinks >= 35, 'Homepage cards must open MCN-hosted story pages');
+    report.advertisementCards = await driver.findElements(By.css('.mcn-advert-card')).then(x => x.length);
 
     report.homepageImages = await driver.executeAsyncScript(async function(done) {
       const images = Array.from(document.querySelectorAll('.explore-news-card img'));
@@ -83,6 +84,16 @@ async function main() {
     report.exploreNewsStoryCount = await driver.findElements(By.css('.source-brief-card')).then(x => x.length);
     assert.match(report.exploreNewsHeading, /Explore\s+News/i);
     assert.ok(report.exploreNewsStoryCount >= 35, 'Explore News must render all 35 collected reports');
+    report.exploreNewsLocalLinks = await driver.findElements(By.css('.source-brief-card a[href*="/news/"]')).then(x => x.length);
+    assert.ok(report.exploreNewsLocalLinks >= 35, 'Explore News cards must link to MCN-hosted stories');
+    const firstStoryUrl = await driver.findElement(By.css('.source-brief-card a[href*="/news/"]')).getAttribute('href');
+    assert.equal(new URL(firstStoryUrl).origin, base.origin, 'Story click must remain on the MCN domain');
+    await driver.get(firstStoryUrl);
+    report.storyHeading = await driver.findElement(By.css('.mcn-article-main h1')).getText();
+    assert.ok(report.storyHeading.length > 10, 'MCN story page must show the selected headline');
+    assert.equal(await driver.findElement(By.css('.mcn-article-back a')).isDisplayed(), true, 'Story page must have a back-to-news link');
+    assert.ok(await driver.findElements(By.css('.mcn-article-aside article')).then(x => x.length) > 0, 'Story page must offer more news');
+    assert.ok(await driver.findElements(By.css('.mcn-article-pagination a')).then(x => x.length) > 0, 'Story page must provide continuous previous/next navigation');
 
     report.exploreNewsImages = await driver.executeAsyncScript(async function(done) {
       const images = Array.from(document.querySelectorAll('.source-brief-card img'));
