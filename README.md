@@ -2,9 +2,9 @@
 
 This repository publishes the MCN static frontend through GitHub Pages.
 
-- **Live website:** https://demtaiwo1-eng.github.io/massescoalitionfornigeria.github.io/
-- **Newsroom:** https://demtaiwo1-eng.github.io/massescoalitionfornigeria.github.io/newsroom/sign-in/
-- **Explore News:** https://demtaiwo1-eng.github.io/massescoalitionfornigeria.github.io/source-desk/
+- **Live website:** https://massescoalitionfornigeria.com/
+- **Newsroom:** https://massescoalitionfornigeria.com/newsroom/sign-in/
+- **Explore News:** https://massescoalitionfornigeria.com/source-desk/
 - **API health:** https://mcn-newsroom-api.onrender.com/health
 - **Application source and complete client handover guide:** https://github.com/demtaiwo1-eng/massescoalitionfornigeria/blob/main/README.md
 
@@ -21,7 +21,7 @@ The homepage now displays all 35 collected news stories in its Explore News sect
 ## Platform notes
 
 - The public frontend is static; newsroom features depend on the separate Render API and Neon PostgreSQL database.
-- The custom domain `www.massescoalitionfornigeria.com` remains pending DNS and verification.
+- The canonical custom domain is `massescoalitionfornigeria.com`; GitHub Pages HTTPS enforcement must remain enabled after certificate provisioning.
 - The source repository's README documents navigation, roles, Administrator controls, advanced access, hosting configuration, Android packaging requirements, pricing and known limitations.
 
 

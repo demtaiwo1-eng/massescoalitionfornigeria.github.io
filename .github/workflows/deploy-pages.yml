@@ -41,11 +41,12 @@ jobs:
           rm -rf .next out
           printf 'export const siteBasePath = "";\n' > src/lib/base-path.ts
           npm run build
+          cp ../CNAME out/CNAME
           echo 'Checking exported root-relative stylesheet paths…'
           test -n "$(grep -o 'href="/_next/static/[^" ]*\.css"' out/index.html | head -n 1)"
           if grep -q '/massescoalitionfornigeria.github.io/_next/' out/index.html; then echo 'Unexpected project base path found in custom-domain HTML'; exit 1; fi
         env:
-          SITE_URL: https://www.massescoalitionfornigeria.com
+          SITE_URL: https://massescoalitionfornigeria.com
       - name: Configure Pages
         uses: actions/configure-pages@v5
         with:

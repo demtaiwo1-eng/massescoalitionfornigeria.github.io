@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const { Builder, Browser, By } = require('selenium-webdriver');
 const chrome = require('selenium-webdriver/chrome');
 
-const targetUrl = process.env.EXTERNAL_TEST_URL || 'https://www.massescoalitionfornigeria.com/';
+const targetUrl = process.env.EXTERNAL_TEST_URL || 'https://massescoalitionfornigeria.com/';
 
 async function main() {
   const parsed = new URL(targetUrl);
@@ -26,6 +26,7 @@ async function main() {
 
     await driver.get(targetUrl);
     report.finalUrl = await driver.getCurrentUrl();
+    assert.equal(new URL(report.finalUrl).protocol, 'https:', 'The canonical MCN domain must not downgrade HTTPS to HTTP');
     report.homeTitle = await driver.getTitle();
     report.homeHeading = await driver.findElement(By.css('h1')).getText();
     assert.ok(report.homeTitle.includes('Masses Coalition of Nigeria'), 'Homepage title must identify MCN');

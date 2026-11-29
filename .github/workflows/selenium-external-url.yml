@@ -10,7 +10,7 @@ on:
       external_url:
         description: External website URL to open in Chromium
         required: false
-        default: https://www.massescoalitionfornigeria.com/
+        default: https://massescoalitionfornigeria.com/
 
 permissions:
   contents: read
