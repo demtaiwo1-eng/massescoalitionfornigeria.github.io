@@ -41,7 +41,7 @@ jobs:
           rm -rf .next out
           printf 'export const siteBasePath = "";\n' > src/lib/base-path.ts
           npm run build
-          cp ../CNAME out/CNAME
+          printf 'massescoalitionfornigeria.com\n' > out/CNAME
           echo 'Checking exported root-relative stylesheet paths…'
           test -n "$(grep -o 'href="/_next/static/[^" ]*\.css"' out/index.html | head -n 1)"
           if grep -q '/massescoalitionfornigeria.github.io/_next/' out/index.html; then echo 'Unexpected project base path found in custom-domain HTML'; exit 1; fi
