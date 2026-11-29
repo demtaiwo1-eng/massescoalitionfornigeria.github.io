@@ -39,11 +39,11 @@ jobs:
         working-directory: app
         run: |
           rm -rf .next out
-          printf 'export const siteBasePath = "/massescoalitionfornigeria.github.io";\n' > src/lib/base-path.ts
-          NEXT_PUBLIC_BASE_PATH=/massescoalitionfornigeria.github.io NEXT_BASE_PATH=/massescoalitionfornigeria.github.io npm run build
+          printf 'export const siteBasePath = "";\n' > src/lib/base-path.ts
+          npm run build
           grep -o 'href="/massescoalitionfornigeria.github.io[^"]*"' out/index.html | head -n 8
         env:
-          SITE_URL: https://demtaiwo1-eng.github.io/massescoalitionfornigeria.github.io
+          SITE_URL: https://www.massescoalitionfornigeria.com
       - name: Configure Pages
         uses: actions/configure-pages@v5
         with:
