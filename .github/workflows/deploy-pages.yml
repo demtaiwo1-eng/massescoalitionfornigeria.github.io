@@ -59,12 +59,28 @@ jobs:
           image = image.resize(size, Image.Resampling.LANCZOS)
           output = Path("public/mcnlogo.png")
           image.save(output, format="PNG", optimize=True, compress_level=9, dpi=(300, 300))
-          # Validate transparency-capable RGBA output and dimensions.
+          # Generate square, transparent browser icons from the same master artwork.
+          from PIL import ImageOps
+          def square_icon(px):
+              canvas = Image.new("RGBA", (px, px), (0, 0, 0, 0))
+              mark = image.copy()
+              mark.thumbnail((int(px * 0.88), int(px * 0.88)), Image.Resampling.LANCZOS)
+              canvas.alpha_composite(mark, ((px - mark.width) // 2, (px - mark.height) // 2))
+              return canvas
+          square_icon(512).save("public/icon-512.png", optimize=True)
+          square_icon(180).save("public/apple-touch-icon.png", optimize=True)
+          square_icon(64).save("public/favicon-64.png", optimize=True)
+          square_icon(48).save("public/favicon.ico", format="ICO", sizes=[(16,16),(32,32),(48,48)], bitmap_format="png")
+          # Validate all browser icon outputs and preserve alpha.
           check = Image.open(output)
           assert check.mode == "RGBA" and max(check.size) == target
+          for name in ("icon-512.png", "apple-touch-icon.png", "favicon-64.png", "favicon.ico"):
+              icon = Image.open(Path("public") / name)
+              assert icon.mode in ("RGBA", "P") and icon.size[0] == icon.size[1]
+              print(f"Created {name}: {icon.size}, {icon.mode}")
           print(f"Converted transparent TIFF to {output}: {check.size}, {check.mode}")
           PY
-          echo 'Verified high-resolution transparent MCN PNG for header, footer and favicon.'
+          echo 'Verified high-resolution transparent MCN logo, ICO favicon and Apple touch icon.'
           npm run build
           printf 'massescoalitionfornigeria.com\n' > out/CNAME
           echo 'Checking exported root-relative stylesheet paths…'
