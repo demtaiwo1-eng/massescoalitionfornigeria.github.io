@@ -42,6 +42,9 @@ jobs:
           printf 'export const siteBasePath = "";\n' > src/lib/base-path.ts
           mkdir -p public
           test -s mcnlogo.jpg
+          # Next.js only serves files from public/, so publish the JPG at the URL used by the header/footer.
+          cp mcnlogo.jpg public/mcnlogo.jpg
+          test -s public/mcnlogo.jpg
           python -m pip install --quiet Pillow
           python - <<'PY'
           from PIL import Image
