@@ -94,6 +94,7 @@ async function main() {
     assert.equal(await driver.findElement(By.css('.mcn-article-back a')).isDisplayed(), true, 'Story page must have a back-to-news link');
     assert.ok(await driver.findElements(By.css('.mcn-article-aside article')).then(x => x.length) > 0, 'Story page must offer more news');
     assert.ok(await driver.findElements(By.css('.mcn-article-pagination a')).then(x => x.length) > 0, 'Story page must provide continuous previous/next navigation');
+    await driver.get(page('/source-desk/'));
 
     report.exploreNewsImages = await driver.executeAsyncScript(async function(done) {
       const images = Array.from(document.querySelectorAll('.source-brief-card img'));
