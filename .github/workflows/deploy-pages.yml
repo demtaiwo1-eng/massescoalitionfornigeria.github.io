@@ -119,3 +119,5 @@ jobs:
 # Rebuild Pages with the latest 70 complete IB Connect articles and full article reader.
 
 # Rebuild after styling the full-length article reader.
+
+# Trigger a fresh Pages deployment followed by the automated DNS and TLS monitor.
