@@ -10,7 +10,7 @@ on:
       external_url:
         description: External website URL to open in Chromium
         required: false
-        default: https://demtaiwo1-eng.github.io/massescoalitionfornigeria.github.io/
+        default: https://www.massescoalitionfornigeria.com/
 
 permissions:
   contents: read
