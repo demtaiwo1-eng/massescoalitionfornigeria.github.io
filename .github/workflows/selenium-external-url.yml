@@ -49,6 +49,6 @@ jobs:
       - name: Open and verify external URL with Selenium
         run: npm run test:browser
         env:
-          EXTERNAL_TEST_URL: ${{ github.event.inputs.external_url || 'https://demtaiwo1-eng.github.io/massescoalitionfornigeria.github.io/' }}
+          EXTERNAL_TEST_URL: ${{ github.event.inputs.external_url || 'https://www.massescoalitionfornigeria.com/' }}
           CHROME_BINARY: ${{ steps.setup-chrome.outputs.chrome-path }}
           CHROMEDRIVER_PATH: ${{ steps.setup-chrome.outputs.chromedriver-path }}
