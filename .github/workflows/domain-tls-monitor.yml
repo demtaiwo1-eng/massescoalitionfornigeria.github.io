@@ -1,0 +1,165 @@
+name: MCN custom-domain DNS and TLS monitor
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_run:
+    workflows: ["Deploy Masses Coalition website to GitHub Pages"]
+    types: [completed]
+
+permissions:
+  contents: read
+  pages: write
+
+concurrency:
+  group: mcn-domain-tls
+  cancel-in-progress: false
+
+jobs:
+  verify-and-enforce:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check apex DNS and CAA configuration
+        id: dns
+        shell: bash
+        run: |
+          set -u
+          DOMAIN="massescoalitionfornigeria.com"
+          EXPECTED_A="185.199.108.153 185.199.109.153 185.199.110.153 185.199.111.153"
+          EXPECTED_AAAA="2606:50c0:8000::153 2606:50c0:8001::153 2606:50c0:8002::153 2606:50c0:8003::153"
+          ok=true
+
+          echo "## DNS verification" >> "$GITHUB_STEP_SUMMARY"
+          echo "Domain: `$DOMAIN`" >> "$GITHUB_STEP_SUMMARY"
+
+          actual_a=""
+          for attempt in 1 2 3 4 5; do
+            actual_a="$(dig +short A "$DOMAIN" | grep -E '^[0-9]+\.' | sort -u | tr '\n' ' ' | xargs || true)"
+            [ -n "$actual_a" ] && break
+            sleep 8
+          done
+          echo "A records: ${actual_a:-NONE}" >> "$GITHUB_STEP_SUMMARY"
+          for ip in $EXPECTED_A; do
+            if ! grep -qw "$ip" <<< "$actual_a"; then
+              echo "::warning::Missing GitHub Pages A record: $ip"
+              ok=false
+            fi
+          done
+          for ip in $actual_a; do
+            if ! grep -qw "$ip" <<< "$EXPECTED_A"; then
+              echo "::warning::Unexpected apex A record: $ip (remove conflicting records)"
+              ok=false
+            fi
+          done
+
+          actual_aaaa="$(dig +short AAAA "$DOMAIN" | grep ':' | sort -u | tr '\n' ' ' | xargs || true)"
+          echo "AAAA records: ${actual_aaaa:-NONE (optional)}" >> "$GITHUB_STEP_SUMMARY"
+          for ip in $actual_aaaa; do
+            if ! grep -Fqi "$ip" <<< "$EXPECTED_AAAA"; then
+              echo "::warning::Unexpected apex AAAA record: $ip (remove conflicting records)"
+              ok=false
+            fi
+          done
+
+          caa="$(dig +short CAA "$DOMAIN" || true)"
+          echo "CAA records: ${caa:-NONE}" >> "$GITHUB_STEP_SUMMARY"
+          if [ -n "$caa" ] && ! grep -Eiq 'issue[[:space:]]+"?letsencrypt\.org' <<< "$caa"; then
+            echo "::warning::CAA records do not appear to authorize letsencrypt.org"
+            ok=false
+          fi
+
+          www_cname="$(dig +short CNAME www."$DOMAIN" | sed 's/\.$//' | tr '[:upper:]' '[:lower:]' || true)"
+          echo "www CNAME: ${www_cname:-NOT CONFIGURED (optional)}" >> "$GITHUB_STEP_SUMMARY"
+          if [ -n "$www_cname" ] && [ "$www_cname" != "demtaiwo1-eng.github.io" ]; then
+            echo "::warning::www should point directly to demtaiwo1-eng.github.io, not a repository URL"
+            ok=false
+          fi
+
+          echo "ok=$ok" >> "$GITHUB_OUTPUT"
+          if [ "$ok" = true ]; then
+            echo "DNS records match the expected GitHub Pages configuration."
+          else
+            echo "::warning::DNS needs correction. HTTPS enforcement will remain unchanged."
+          fi
+
+      - name: Inspect GitHub Pages certificate and safely enable HTTPS
+        id: pages
+        uses: actions/github-script@v7
+        env:
+          DNS_OK: ${{ steps.dns.outputs.ok }}
+        with:
+          script: |
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+            const response = await github.request("GET /repos/{owner}/{repo}/pages", { owner, repo });
+            const page = response.data;
+            const cert = page.https_certificate || {};
+            core.info(`Pages CNAME: ${page.cname || "(not set)"}`);
+            core.info(`Certificate state: ${cert.state || "unknown"}`);
+            core.info(`Certificate expiry: ${cert.expires_at || "unknown"}`);
+            core.info(`HTTPS currently enforced: ${page.https_enforced}`);
+
+            await core.summary
+              .addHeading("GitHub Pages certificate")
+              .addTable([
+                [{data:"Setting",header:true},{data:"Value",header:true}],
+                ["Custom domain", page.cname || "(not set)"],
+                ["Certificate state", cert.state || "unknown"],
+                ["Certificate expiry", cert.expires_at || "unknown"],
+                ["HTTPS enforced", String(page.https_enforced)]
+              ]).write();
+
+            if (page.cname !== "massescoalitionfornigeria.com") {
+              core.warning("GitHub Pages custom domain does not match the MCN apex domain. Correct Settings > Pages before enforcing HTTPS.");
+              return;
+            }
+            if (process.env.DNS_OK !== "true") {
+              core.warning("DNS checks did not pass. HTTPS enforcement was not changed.");
+              return;
+            }
+            if (cert.state !== "approved") {
+              core.warning(`Let's Encrypt certificate is not approved yet (state: ${cert.state || "unknown"}). HTTPS enforcement was not changed; the scheduled monitor will retry.`);
+              return;
+            }
+            if (page.https_enforced) {
+              core.info("HTTPS enforcement is already enabled.");
+              return;
+            }
+
+            await github.request("PUT /repos/{owner}/{repo}/pages", {
+              owner, repo, https_enforced: true
+            });
+            core.notice("GitHub Pages reports an approved certificate and DNS checks passed. HTTPS enforcement has been enabled.");
+            await core.summary.addRaw("\n**Result:** HTTPS enforcement enabled after certificate approval and DNS validation.\n").write();
+
+      - name: Verify live HTTPS certificate and HTTP redirect
+        if: always()
+        shell: bash
+        run: |
+          set +e
+          DOMAIN="massescoalitionfornigeria.com"
+          echo "## Live TLS and redirect checks" >> "$GITHUB_STEP_SUMMARY"
+
+          code="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' --connect-timeout 15 --max-time 30 "https://$DOMAIN/" 2>/tmp/mcn-curl-error)"
+          curl_status=$?
+          if [ "$curl_status" -eq 0 ] && [ "$code" -ge 200 ] && [ "$code" -lt 400 ]; then
+            echo "- HTTPS response: PASS (HTTP $code; certificate validated by curl)" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "- HTTPS response: FAIL (curl exit $curl_status; HTTP ${code:-none})" >> "$GITHUB_STEP_SUMMARY"
+            cat /tmp/mcn-curl-error || true
+            echo "::warning::HTTPS endpoint is not yet passing certificate validation."
+          fi
+
+          redirect="$(curl --silent --show-error --location --output /dev/null --write-out '%{url_effective}|%{http_code}' --connect-timeout 15 --max-time 30 "http://$DOMAIN/" 2>/dev/null)"
+          final_url="${redirect%%|*}"
+          final_code="${redirect##*|}"
+          if [[ "$final_url" == https://* ]] && [ "$final_code" -ge 200 ] && [ "$final_code" -lt 400 ]; then
+            echo "- HTTP to HTTPS redirect: PASS (`$final_url`, HTTP $final_code)" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "- HTTP to HTTPS redirect: CHECK (final URL: ${final_url:-unavailable}; status: ${final_code:-unavailable})" >> "$GITHUB_STEP_SUMMARY"
+            echo "::warning::HTTP did not finish at a successful HTTPS URL."
+          fi
+
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "A pending certificate is retried automatically every six hours. DNS changes must be made at the domain's DNS provider." >> "$GITHUB_STEP_SUMMARY"
