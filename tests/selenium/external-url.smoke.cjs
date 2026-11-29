@@ -53,17 +53,22 @@ async function main() {
     report.homepageOriginalStoryLinks = await driver.findElements(By.css('.explore-news-card a[href^="https://"]')).then(x => x.length);
     assert.ok(report.homepageOriginalStoryLinks >= 35, 'Homepage cards must link to original reports');
 
-    report.homepageImages = await driver.executeAsyncScript(function(done) {
+    report.homepageImages = await driver.executeAsyncScript(async function(done) {
       const images = Array.from(document.querySelectorAll('.explore-news-card img'));
-      Promise.all(images.map(img => img.complete ? Promise.resolve() : new Promise(resolve => {
+      for (const img of images) {
+        img.scrollIntoView({ block: 'center' });
+        await new Promise(resolve => setTimeout(resolve, 80));
+      }
+      await Promise.all(images.map(img => img.complete ? Promise.resolve() : new Promise(resolve => {
         img.addEventListener('load', resolve, { once: true });
         img.addEventListener('error', resolve, { once: true });
         setTimeout(resolve, 10000);
-      }))).then(() => done({
+      })));
+      done({
         count: images.length,
         loaded: images.filter(img => img.complete && img.naturalWidth > 0).length,
         broken: images.filter(img => img.complete && img.naturalWidth === 0).map(img => img.currentSrc || img.src)
-      }));
+      });
     });
     assert.ok(report.homepageImages.count >= 30, 'Homepage news cards must include story images');
     assert.ok(report.homepageImages.loaded >= 25, 'Most homepage story images must load in Chromium');
@@ -79,17 +84,22 @@ async function main() {
     assert.match(report.exploreNewsHeading, /Explore\s+News/i);
     assert.ok(report.exploreNewsStoryCount >= 35, 'Explore News must render all 35 collected reports');
 
-    report.exploreNewsImages = await driver.executeAsyncScript(function(done) {
+    report.exploreNewsImages = await driver.executeAsyncScript(async function(done) {
       const images = Array.from(document.querySelectorAll('.source-brief-card img'));
-      Promise.all(images.map(img => img.complete ? Promise.resolve() : new Promise(resolve => {
+      for (const img of images) {
+        img.scrollIntoView({ block: 'center' });
+        await new Promise(resolve => setTimeout(resolve, 80));
+      }
+      await Promise.all(images.map(img => img.complete ? Promise.resolve() : new Promise(resolve => {
         img.addEventListener('load', resolve, { once: true });
         img.addEventListener('error', resolve, { once: true });
         setTimeout(resolve, 10000);
-      }))).then(() => done({
+      })));
+      done({
         count: images.length,
         loaded: images.filter(img => img.complete && img.naturalWidth > 0).length,
         broken: images.filter(img => img.complete && img.naturalWidth === 0).map(img => img.currentSrc || img.src)
-      }));
+      });
     });
     assert.ok(report.exploreNewsImages.loaded >= 25, 'Most Explore News images must load');
 
