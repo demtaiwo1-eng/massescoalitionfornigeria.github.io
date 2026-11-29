@@ -41,9 +41,30 @@ jobs:
           rm -rf .next out
           printf 'export const siteBasePath = "";\n' > src/lib/base-path.ts
           mkdir -p public
-          test -s mcnlogo.jpg
-          cp mcnlogo.jpg public/mcnlogo.jpg
-          echo 'Verified MCN logo is available to the site header, footer and favicon.'
+          test -s mcnlogo.tiff
+          python -m pip install --quiet Pillow
+          python - <<'PY'
+          from PIL import Image
+          from pathlib import Path
+
+          source = Image.open("mcnlogo.tiff")
+          source.seek(0)
+          source.load()
+          image = source.convert("RGBA")
+          # Preserve the original transparent canvas and proportions; upscale with
+          # Lanczos for crisp large masthead use and high-density displays.
+          target = 2048
+          scale = min(target / image.width, target / image.height)
+          size = (max(1, round(image.width * scale)), max(1, round(image.height * scale)))
+          image = image.resize(size, Image.Resampling.LANCZOS)
+          output = Path("public/mcnlogo.png")
+          image.save(output, format="PNG", optimize=True, compress_level=9, dpi=(300, 300))
+          # Validate transparency-capable RGBA output and dimensions.
+          check = Image.open(output)
+          assert check.mode == "RGBA" and max(check.size) == target
+          print(f"Converted transparent TIFF to {output}: {check.size}, {check.mode}")
+          PY
+          echo 'Verified high-resolution transparent MCN PNG for header, footer and favicon.'
           npm run build
           printf 'massescoalitionfornigeria.com\n' > out/CNAME
           echo 'Checking exported root-relative stylesheet paths…'
