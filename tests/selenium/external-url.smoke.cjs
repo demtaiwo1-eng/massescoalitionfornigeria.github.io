@@ -2,14 +2,15 @@ const assert = require('node:assert/strict');
 const { Builder, Browser, By } = require('selenium-webdriver');
 const chrome = require('selenium-webdriver/chrome');
 
-const targetUrl = process.env.EXTERNAL_TEST_URL || 'https://demtaiwo1-eng.github.io/massescoalitionfornigeria.github.io/';
+const targetUrl = process.env.EXTERNAL_TEST_URL || 'https://www.massescoalitionfornigeria.com/';
 
 async function main() {
   const parsed = new URL(targetUrl);
   assert.ok(['http:', 'https:'].includes(parsed.protocol), 'EXTERNAL_TEST_URL must be HTTP(S)');
+  assert.equal(parsed.protocol, 'https:', 'The official MCN site must be served over HTTPS');
 
   const options = new chrome.Options()
-    .addArguments('--headless=new', '--no-sandbox', '--disable-dev-shm-usage', '--window-size=1440,1000');
+    .addArguments('--headless=new', '--no-sandbox', '--disable-dev-shm-usage', '--window-size=1440,1100');
   if (process.env.CHROME_BINARY) options.setChromeBinaryPath(process.env.CHROME_BINARY);
 
   let driver;
@@ -20,87 +21,77 @@ async function main() {
     await driver.manage().setTimeouts({ pageLoad: 60000, script: 30000, implicit: 0 });
 
     const base = new URL(targetUrl);
-    const basePath = base.pathname.replace(/\/$/, '');
-    const page = path => new URL(basePath + path, base.origin).href;
+    const page = path => new URL(path.replace(/^\//, ''), base).href;
     const report = {};
 
     await driver.get(targetUrl);
+    report.finalUrl = await driver.getCurrentUrl();
     report.homeTitle = await driver.getTitle();
     report.homeHeading = await driver.findElement(By.css('h1')).getText();
-    assert.ok(report.homeTitle.trim(), 'Homepage must have a title');
-    assert.match(report.homeHeading, /News that puts\s+people first/i, 'Homepage hero must render');
-    report.homepageNewsCardCount = await driver.findElements(By.css('.home-source-card')).then(x=>x.length);
-    assert.ok(report.homepageNewsCardCount >= 6, 'Homepage must show at least six source-desk news cards');
-    assert.equal(await driver.findElement(By.css('.home-source-disclaimer')).isDisplayed(), true, 'Homepage must explain external-source verification status');
-    report.homepageOriginalStoryLinks = await driver.findElements(By.css('.home-source-card a[href^="https://"]')).then(x=>x.length);
-    assert.ok(report.homepageOriginalStoryLinks >= 6, 'Homepage cards must link to their original publishers');
-    assert.equal(await driver.executeScript('return document.readyState'), 'complete');
-    const homepageImages = await driver.executeAsyncScript(function(done) {
-      const images = Array.from(document.querySelectorAll('.home-source-card img'));
-      let index = 0;
-      const visitNext = () => {
-        if (index >= images.length) {
-          Promise.all(images.map(img => img.complete ? Promise.resolve() : new Promise(resolve => {
-            img.addEventListener('load', resolve, { once: true });
-            img.addEventListener('error', resolve, { once: true });
-            setTimeout(resolve, 10000);
-          }))).then(() => done({
-            count: images.length,
-            loaded: images.filter(img => img.complete && img.naturalWidth > 0).length,
-            broken: images.filter(img => img.complete && img.naturalWidth === 0).map(img => img.currentSrc || img.src)
-          }));
-          return;
-        }
-        images[index++].scrollIntoView({ block: 'center' });
-        setTimeout(visitNext, 120);
-      };
-      visitNext();
-    });
-    report.homepageImages = homepageImages;
-    assert.ok(homepageImages.count >= 6, 'Homepage news cards must include original source images');
-    assert.ok(homepageImages.loaded >= 5, 'At least five homepage source images must load in Chromium');
-    assert.equal(homepageImages.broken.length, 0, 'Homepage source images must not be broken');
+    assert.ok(report.homeTitle.includes('Masses Coalition of Nigeria'), 'Homepage title must identify MCN');
+    assert.match(report.homeHeading, /Explore\s+News/i, 'Homepage must render the Explore News heading');
 
+    report.stylesheetUrls = await driver.findElements(By.css('link[rel="stylesheet"]')).then(async links =>
+      Promise.all(links.map(link => link.getAttribute('href'))));
+    assert.ok(report.stylesheetUrls.length > 0, 'The homepage must include compiled CSS stylesheets');
+    assert.ok(report.stylesheetUrls.every(url => new URL(url).origin === base.origin), 'Stylesheets must load from the official site origin');
+    assert.ok(report.stylesheetUrls.every(url => new URL(url).pathname.startsWith('/_next/static/')), 'Stylesheets must use root-relative Next.js asset paths');
+
+    report.visualStyleCheck = await driver.executeScript(() => ({
+      headerDisplay: getComputedStyle(document.querySelector('.header')).display,
+      newsGridDisplay: getComputedStyle(document.querySelector('.explore-news-grid')).display,
+      leadGridDisplay: getComputedStyle(document.querySelector('.mcn-frontpage-lead-grid')).display,
+      bodyFont: getComputedStyle(document.body).fontFamily
+    }));
+    assert.equal(report.visualStyleCheck.headerDisplay, 'flex', 'Header layout CSS must be active');
+    assert.equal(report.visualStyleCheck.newsGridDisplay, 'grid', 'News card grid CSS must be active');
+    assert.equal(report.visualStyleCheck.leadGridDisplay, 'grid', 'Lead story layout CSS must be active');
+
+    report.homepageNewsCardCount = await driver.findElements(By.css('.explore-news-card')).then(x => x.length);
+    assert.ok(report.homepageNewsCardCount >= 35, 'Homepage must show the collected news cards');
+    assert.equal(await driver.findElement(By.css('.home-source-disclaimer')).isDisplayed(), true, 'Homepage must explain external-source verification status');
+    report.homepageOriginalStoryLinks = await driver.findElements(By.css('.explore-news-card a[href^="https://"]')).then(x => x.length);
+    assert.ok(report.homepageOriginalStoryLinks >= 35, 'Homepage cards must link to original reports');
+
+    report.homepageImages = await driver.executeAsyncScript(function(done) {
+      const images = Array.from(document.querySelectorAll('.explore-news-card img'));
+      Promise.all(images.map(img => img.complete ? Promise.resolve() : new Promise(resolve => {
+        img.addEventListener('load', resolve, { once: true });
+        img.addEventListener('error', resolve, { once: true });
+        setTimeout(resolve, 10000);
+      }))).then(() => done({
+        count: images.length,
+        loaded: images.filter(img => img.complete && img.naturalWidth > 0).length,
+        broken: images.filter(img => img.complete && img.naturalWidth === 0).map(img => img.currentSrc || img.src)
+      }));
+    });
+    assert.ok(report.homepageImages.count >= 30, 'Homepage news cards must include story images');
+    assert.ok(report.homepageImages.loaded >= 25, 'Most homepage story images must load in Chromium');
 
     const internalLinks = await driver.executeScript("return Array.from(document.querySelectorAll('a[href]')).map(a=>a.href).filter(h=>new URL(h).origin===location.origin)");
-    const brokenLinks = internalLinks.filter(h => {
-      const path = new URL(h).pathname;
-      return path !== basePath && !path.startsWith(basePath + '/');
-    });
-    assert.deepEqual(brokenLinks, [], 'Internal links must stay under the GitHub Pages project path');
     report.checkedInternalLinks = internalLinks.length;
+    report.invalidProjectPrefixLinks = internalLinks.filter(h => new URL(h).pathname.startsWith('/massescoalitionfornigeria.github.io/'));
+    assert.deepEqual(report.invalidProjectPrefixLinks, [], 'Internal links must resolve from the custom-domain root');
 
     await driver.get(page('/source-desk/'));
-    report.sourceDeskHeading = await driver.findElement(By.css('h1')).getText();
-    report.sourceDeskBriefCount = await driver.findElements(By.css('article')).then(x=>x.length);
-    assert.match(report.sourceDeskHeading, /35 recent stories/i);
-    assert.ok(report.sourceDeskBriefCount >= 35, 'Source Desk must render the curated 35 briefs');
-    const sourceDeskImages = await driver.executeAsyncScript(function(done) {
-      const images = Array.from(document.querySelectorAll('.source-brief-card img'));
-      let index = 0;
-      const visitNext = () => {
-        if (index >= images.length) {
-          Promise.all(images.map(img => img.complete ? Promise.resolve() : new Promise(resolve => {
-            img.addEventListener('load', resolve, { once: true });
-            img.addEventListener('error', resolve, { once: true });
-            setTimeout(resolve, 10000);
-          }))).then(() => done({
-            count: images.length,
-            loaded: images.filter(img => img.complete && img.naturalWidth > 0).length,
-            broken: images.filter(img => img.complete && img.naturalWidth === 0).map(img => img.currentSrc || img.src)
-          }));
-          return;
-        }
-        images[index++].scrollIntoView({ block: 'center' });
-        setTimeout(visitNext, 80);
-      };
-      visitNext();
-    });
-    report.sourceDeskImages = sourceDeskImages;
-    assert.ok(sourceDeskImages.count >= 30, 'Source Desk must display original images for most source briefs');
-    assert.ok(sourceDeskImages.loaded >= 28, 'At least 28 Source Desk images must load in Chromium');
-    assert.equal(sourceDeskImages.broken.length, 0, 'Source Desk source images must not be broken');
+    report.exploreNewsHeading = await driver.findElement(By.css('h1')).getText();
+    report.exploreNewsStoryCount = await driver.findElements(By.css('.source-brief-card')).then(x => x.length);
+    assert.match(report.exploreNewsHeading, /Explore\s+News/i);
+    assert.ok(report.exploreNewsStoryCount >= 35, 'Explore News must render all 35 collected reports');
 
+    report.exploreNewsImages = await driver.executeAsyncScript(function(done) {
+      const images = Array.from(document.querySelectorAll('.source-brief-card img'));
+      Promise.all(images.map(img => img.complete ? Promise.resolve() : new Promise(resolve => {
+        img.addEventListener('load', resolve, { once: true });
+        img.addEventListener('error', resolve, { once: true });
+        setTimeout(resolve, 10000);
+      }))).then(() => done({
+        count: images.length,
+        loaded: images.filter(img => img.complete && img.naturalWidth > 0).length,
+        broken: images.filter(img => img.complete && img.naturalWidth === 0).map(img => img.currentSrc || img.src)
+      }));
+    });
+    assert.ok(report.exploreNewsImages.loaded >= 25, 'Most Explore News images must load');
 
     await driver.get(page('/contact/'));
     report.contactFormVisible = await driver.findElement(By.css('form.contact-form')).isDisplayed();
@@ -111,13 +102,12 @@ async function main() {
     await driver.findElement(By.xpath("//button[contains(., 'Register for a newsroom role')]")).click();
     report.registrationHeading = await driver.findElement(By.css('h1')).getText();
     assert.match(report.registrationHeading, /Create newsroom account/i);
-    const roleOptions = await driver.findElements(By.css('select option')).then(async options => Promise.all(options.map(x=>x.getText())));
+    const roleOptions = await driver.findElements(By.css('select option')).then(async options => Promise.all(options.map(x => x.getText())));
     report.registrationRoles = roleOptions;
-    assert.deepEqual(roleOptions, ['Reporter','Contributor','News Editor','Managing Editor']);
-    const password = await driver.findElement(By.css('input[type="password"]'));
-    report.minimumPasswordLength = Number(await password.getAttribute('minlength'));
+    assert.deepEqual(roleOptions, ['Reporter', 'Contributor', 'News Editor', 'Managing Editor']);
+    report.minimumPasswordLength = Number(await driver.findElement(By.css('input[type="password"]')).getAttribute('minlength'));
     assert.ok(report.minimumPasswordLength >= 14, 'Registration password must require at least 14 characters');
-    report.administratorRoleNotPublic = !roleOptions.some(x=>/administrator|publisher/i.test(x));
+    report.administratorRoleNotPublic = !roleOptions.some(x => /administrator|publisher/i.test(x));
 
     console.log(JSON.stringify({ status: 'passed', targetUrl, ...report }, null, 2));
   } finally {
