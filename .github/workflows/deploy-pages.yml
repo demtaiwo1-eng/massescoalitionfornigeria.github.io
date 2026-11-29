@@ -40,6 +40,10 @@ jobs:
         run: |
           rm -rf .next out
           printf 'export const siteBasePath = "";\n' > src/lib/base-path.ts
+          mkdir -p public
+          test -s mcnlogo.jpg
+          cp mcnlogo.jpg public/mcnlogo.jpg
+          echo 'Verified MCN logo is available to the site header, footer and favicon.'
           npm run build
           printf 'massescoalitionfornigeria.com\n' > out/CNAME
           echo 'Checking exported root-relative stylesheet paths…'
