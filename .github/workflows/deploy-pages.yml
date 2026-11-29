@@ -41,22 +41,22 @@ jobs:
           rm -rf .next out
           printf 'export const siteBasePath = "";\n' > src/lib/base-path.ts
           mkdir -p public
-          test -s mcnlogo.tiff
+          test -s mcnlogo.jpg
           python -m pip install --quiet Pillow
           python - <<'PY'
           from PIL import Image
           from pathlib import Path
 
-          source = Image.open("mcnlogo.tiff")
+          source = Image.open("mcnlogo.jpg")
           source.seek(0)
           source.load()
           image = source.convert("RGBA")
-          # Preserve the original transparent canvas and proportions; upscale with
-          # Lanczos for crisp large masthead use and high-density displays.
+          # Use the approved JPG master; retain its proportions and avoid artificial enlargement.
           target = 2048
-          scale = min(target / image.width, target / image.height)
-          size = (max(1, round(image.width * scale)), max(1, round(image.height * scale)))
-          image = image.resize(size, Image.Resampling.LANCZOS)
+          if max(image.size) > target:
+              scale = target / max(image.size)
+              size = (max(1, round(image.width * scale)), max(1, round(image.height * scale)))
+              image = image.resize(size, Image.Resampling.LANCZOS)
           output = Path("public/mcnlogo.png")
           image.save(output, format="PNG", optimize=True, compress_level=9, dpi=(300, 300))
           # Generate square, transparent browser icons from the same master artwork.
@@ -73,12 +73,12 @@ jobs:
           square_icon(48).save("public/favicon.ico", format="ICO", sizes=[(16,16),(32,32),(48,48)], bitmap_format="png")
           # Validate all browser icon outputs and preserve alpha.
           check = Image.open(output)
-          assert check.mode == "RGBA" and max(check.size) == target
+          assert check.mode == "RGBA" and max(check.size) <= target
           for name in ("icon-512.png", "apple-touch-icon.png", "favicon-64.png", "favicon.ico"):
               icon = Image.open(Path("public") / name)
               assert icon.mode in ("RGBA", "P") and icon.size[0] == icon.size[1]
               print(f"Created {name}: {icon.size}, {icon.mode}")
-          print(f"Converted transparent TIFF to {output}: {check.size}, {check.mode}")
+          print(f"Converted approved JPG logo to {output}: {check.size}, {check.mode}")
           PY
           echo 'Verified high-resolution transparent MCN logo, ICO favicon and Apple touch icon.'
           npm run build
